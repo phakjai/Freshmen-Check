@@ -1,9 +1,7 @@
-const CACHE_KEY = 'shirt_data'
-const CACHE_TIME_KEY = 'shirt_data_time'
-const CACHE_TTL = 5 * 60 * 1000
-
-// TODO: ใส่ URL ของ Apps Script endpoint ตรงนี้
+// Apps Script (apps-script/Code.gs): ค้นทีละคน ส่งกลับแค่แถวของคนนั้น
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwGXqRZyvBgP-XqvZR3Seh24-6qUtvsHnT9Ed5xbcraywmTXy6JDm_0ggorAzYkQgeo/exec'
+const REQUEST_TIMEOUT = 10000
+const RETRY_DELAYS = [600, 1500] // เน็ตหลุดหรือ server ไม่ว่าง: ลองใหม่อัตโนมัติ 2 ครั้ง
 
 const PICKUP_DATE = 'อังคาร–พุธ 22–23 ธันวาคม 2569'
 
@@ -16,8 +14,7 @@ const FACULTIES = [
   { value: 'วิทยาศาสตร์ประยุกต์',  label: 'คณะวิทยาศาสตร์ประยุกต์',   formUrl: 'https://forms.gle/G2nuCRDZGBGbMGAn6' },
 ]
 
-let countdownInterval = null
-let cachedData = null
+let checking = false
 
 // --- Dropdown ---
 
@@ -54,7 +51,6 @@ function selectFaculty(value, label) {
   el.classList.add('text-gray-700')
   document.getElementById('dropdown-menu').classList.add('hidden')
   document.getElementById('dropdown-arrow').style.transform = ''
-  restartCountdown(value)
 }
 
 document.addEventListener('click', (e) => {
@@ -64,83 +60,89 @@ document.addEventListener('click', (e) => {
   }
 })
 
-// --- Cache & Data ---
+// --- Data ---
 
-async function fetchFromSource(faculty) {
-  if (!APPS_SCRIPT_URL) return []
-  const res = await fetch(`${APPS_SCRIPT_URL}?faculty=${encodeURIComponent(faculty)}`)
-  return await res.json()
+// เว็บเวอร์ชันก่อนเก็บรายชื่อทั้งคณะไว้ในเครื่อง ล้างทิ้ง
+function clearOldCache() {
+  try {
+    Object.keys(localStorage)
+      .filter(k => k.startsWith('shirt_data'))
+      .forEach(k => localStorage.removeItem(k))
+  } catch (_) {}
 }
 
-async function getData(faculty) {
-  const key = `${CACHE_KEY}_${faculty}`
-  const keyTime = `${CACHE_TIME_KEY}_${faculty}`
-  const cached = localStorage.getItem(key)
-  const cachedTime = localStorage.getItem(keyTime)
-  if (cached && cachedTime && (Date.now() - Number(cachedTime)) < CACHE_TTL) {
-    return JSON.parse(cached)
+// เหลือแต่ตัวเลข และแปลงเลขไทยเป็นเลขอารบิก
+function normalizeId(v) {
+  return String(v || '')
+    .replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0e50))
+    .replace(/\D/g, '')
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+async function fetchJson(url) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT)
+  try {
+    const res = await fetch(url, { signal: ctrl.signal })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json()
+  } finally {
+    clearTimeout(timer)
   }
-  const fresh = await fetchFromSource(faculty)
-  localStorage.setItem(key, JSON.stringify(fresh))
-  localStorage.setItem(keyTime, String(Date.now()))
-  restartCountdown(faculty)
-  return fresh
 }
 
-async function forceRefresh(faculty) {
-  localStorage.removeItem(`${CACHE_KEY}_${faculty}`)
-  localStorage.removeItem(`${CACHE_TIME_KEY}_${faculty}`)
-  setStatusDot('loading')
-  await getData(faculty)
-  setStatusDot('live')
-}
-
-// --- Countdown ---
-
-function restartCountdown(faculty) {
-  if (countdownInterval) clearInterval(countdownInterval)
-  if (!faculty) return
-  document.getElementById('countdown-wrap').classList.remove('hidden')
-  const el = document.getElementById('countdown')
-  countdownInterval = setInterval(() => {
-    const cachedTime = Number(localStorage.getItem(`${CACHE_TIME_KEY}_${faculty}`) || 0)
-    const remaining = Math.max(0, CACHE_TTL - (Date.now() - cachedTime))
-    const m = Math.floor(remaining / 60000)
-    const s = Math.floor((remaining % 60000) / 1000)
-    el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-    if (remaining === 0) forceRefresh(faculty)
-  }, 1000)
-}
-
-function setStatusDot(state) {
-  const dot = document.getElementById('status-dot')
-  dot.className = 'w-2 h-2 rounded-full ' + (state === 'live' ? 'bg-green-400' : 'bg-yellow-400')
+// คืน { found, student } ของคนเดียว
+async function lookupStudent(faculty, id) {
+  const url = `${APPS_SCRIPT_URL}?faculty=${encodeURIComponent(faculty)}&id=${encodeURIComponent(id)}`
+  let lastError
+  for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+    if (attempt) await sleep(RETRY_DELAYS[attempt - 1])
+    try {
+      const data = await fetchJson(url)
+      if (data && data.ok) return data
+      lastError = new Error((data && data.error) || 'bad_response')
+      if (data && data.error && data.error !== 'server') break // ข้อมูลที่ส่งไปผิด ลองซ้ำก็ไม่หาย
+    } catch (err) {
+      lastError = err
+    }
+  }
+  throw lastError
 }
 
 // --- Check ---
 
 async function checkEligibility() {
   const faculty = document.getElementById('faculty').value.trim()
-  const studentId = document.getElementById('student-id').value.trim()
+  const studentId = normalizeId(document.getElementById('student-id').value)
 
   if (!faculty || !studentId) {
     showError('กรุณากรอกข้อมูลให้ครบทุกช่อง')
     return
   }
+  if (!/^\d{13}$/.test(studentId)) {
+    showError('รหัสนักศึกษาต้องเป็นตัวเลข 13 หลัก')
+    return
+  }
+  if (checking) return
+  checking = true
 
-  document.getElementById('loading').classList.remove('hidden')
+  const loading = document.getElementById('loading')
+  loading.classList.remove('hidden')
   document.getElementById('result').classList.add('hidden')
 
-  const rows = await getData(faculty)
-
-  document.getElementById('loading').classList.add('hidden')
-
-  const match = rows.findLast(row =>
-    String(row['รหัสนักศึกษา']).trim() === studentId
-  )
-
-  if (match) showSuccess(match)
-  else showNotFound()
+  try {
+    const data = await lookupStudent(faculty, studentId)
+    loading.classList.add('hidden')
+    if (data.found) showSuccess(data.student)
+    else showNotFound()
+  } catch (err) {
+    console.error(err)
+    loading.classList.add('hidden')
+    showError('เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+  } finally {
+    checking = false
+  }
 }
 
 // --- Result UI ---
@@ -160,12 +162,17 @@ function closeModal(e) {
   backdrop.classList.add('hidden')
 }
 
-function showSuccess(data) {
-  const name = data['ชื่อจริง'] || ''
-  const surname = data['นามสกุล'] || ''
-  const studentId = data['รหัสนักศึกษา'] || document.getElementById('student-id').value.trim()
-  const size = data['ไซส์เสื้อ'] || ''
-  const branch = data['สาขา'] || ''
+// ข้อมูลมาจากคำตอบฟอร์มที่ใครพิมพ์อะไรก็ได้ ต้อง escape ก่อนใส่ innerHTML
+function escapeHtml(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+}
+
+function showSuccess(student) {
+  const name = escapeHtml(student.firstName)
+  const surname = escapeHtml(student.lastName)
+  const studentId = escapeHtml(student.id)
+  const size = escapeHtml(student.size)
+  const branch = escapeHtml(student.branch)
 
   const el = document.getElementById('result')
   el.className = 'result-card'
@@ -249,7 +256,7 @@ function showNotFound() {
         <svg class="w-6 h-6 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
       </div>
       <p class="text-base font-semibold text-gray-700">ไม่พบข้อมูลในระบบ</p>
-      <p class="text-xs text-gray-400 mt-1">กรุณาตรวจสอบข้อมูลที่กรอก<br/>หรือติดต่อผู้ดูแลระบบ</p>
+      <p class="text-xs text-gray-400 mt-1">กรุณาตรวจสอบคณะและรหัสที่กรอก<br/>ถ้าเพิ่งส่งแบบฟอร์ม รอประมาณ 5 นาทีแล้วลองใหม่</p>
     </div>
   `
   openModal()
@@ -289,7 +296,7 @@ function initFormLinks() {
 
 // --- Init ---
 
+clearOldCache()
 initFaculties()
 initFormLinks()
-restartCountdown(null)
 
