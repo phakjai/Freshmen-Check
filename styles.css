@@ -33,7 +33,9 @@ ul, ol { list-style: none; }
 main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20px 48px; display: flex; flex-direction: column; gap: 36px; }
 
 /* ---------- hero ---------- */
-.hero { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 24px 12px 12px; border-radius: 24px; background: var(--main); }
+.hero { position: relative; z-index: 2; isolation: isolate; display: flex; flex-direction: column; gap: 16px; padding: 24px 12px 12px; border-radius: 24px; background: var(--main); }
+/* only the art is clipped to the rounded panel, so the faculty list can hang past it */
+.hero-art { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 .hero-bg { position: absolute; inset: 0; z-index: -1; }
 .hero-bg svg { position: absolute; }
 .hero-bg .steps-narrow { top: 0; left: 0; width: 100%; height: auto; }
@@ -56,13 +58,26 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
 .field label { font-size: 14px; font-weight: 500; line-height: 1.4; }
 .control { position: relative; display: flex; align-items: center; min-height: 52px; border: 1px solid var(--fline); border-radius: 14px; background: var(--field); transition: border-color .2s, box-shadow .2s, background-color .2s; }
 .control:focus-within { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
-.control input, .control select { width: 100%; min-height: 50px; padding: 13px 16px; border: 0; outline: 0; background: transparent; font-size: 17px; font-weight: 500; }
+.control input { width: 100%; min-height: 50px; padding: 13px 16px; border: 0; outline: 0; background: transparent; font-size: 17px; font-weight: 500; }
 .control input::placeholder { color: var(--t3); font-weight: 400; }
 .control input:not(:placeholder-shown) { letter-spacing: .06em; }
-.control select { appearance: none; -webkit-appearance: none; padding-right: 46px; font-size: 16px; cursor: pointer; text-overflow: ellipsis; }
-.control select:invalid { color: var(--t3); font-weight: 400; }
-.control select option { color: var(--ink); }
-.control.select .ic { position: absolute; right: 14px; color: var(--t2); pointer-events: none; transition: transform .2s; }
+/* faculty dropdown (Figma 30:519 / 30:402) */
+.select-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 13px 14px 13px 16px; border-radius: 13px; outline: 0; text-align: left; font-size: 16px; font-weight: 500; line-height: 1.45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.select-btn[disabled] { cursor: progress; }
+.select-value { flex: 1; min-width: 0; }
+.select-value.placeholder { color: var(--t3); font-weight: 400; }
+.select-btn > .ic { color: var(--t2); transition: transform .25s var(--ease); }
+.control.open { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); background: #fff; }
+.control.open .select-btn > .ic { transform: rotate(180deg); color: var(--main); }
+.options { position: absolute; z-index: 5; left: -1px; right: -1px; top: calc(100% + 8px); max-height: min(320px, 60dvh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 14px 34px rgba(20, 20, 20, .16), 0 0 0 1px rgba(20, 20, 20, .05);
+  transform-origin: top center; animation: drop .2s var(--ease) both; }
+.options li { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 10px; font-size: 15px; line-height: 1.45; cursor: pointer; transition: background-color .12s, color .12s; }
+.options li > span:first-child { flex: 1; }
+.options li .ic { display: none; width: 18px; height: 18px; color: var(--main); }
+.options li.active { background: var(--soft); color: var(--main); }
+.options li[aria-selected="true"] { color: var(--main); font-weight: 600; }
+.options li[aria-selected="true"] .ic { display: inline-flex; animation: pop .3s var(--pop) both; }
 .help { display: flex; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--t3); }
 .field.error .control { border-color: var(--main); box-shadow: 0 0 0 .5px var(--main); background: #fff6f5; animation: shake .4s ease-in-out; }
 .field.error .help { color: var(--main); font-weight: 500; }
@@ -70,7 +85,7 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
   -webkit-mask: var(--alert) center / contain no-repeat; mask: var(--alert) center / contain no-repeat; }
 :root { --alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E"); }
 .card.busy .control { background: #f1efed; }
-.card.busy .control input, .card.busy .control select { color: var(--t2); }
+.card.busy .control input, .card.busy .select-value { color: var(--t2); }
 .card-note { display: flex; justify-content: center; gap: 6px; margin-top: -6px; font-size: 13px; line-height: 1.5; color: var(--t3); text-align: center; }
 .card-note .ic { width: 16px; height: 16px; margin-top: 2px; }
 
@@ -176,6 +191,7 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
 .nb { white-space: nowrap; }
 
 /* ---------- motion ---------- */
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes shirt-in { from { opacity: 0; transform: translateY(24px) rotate(4deg) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }

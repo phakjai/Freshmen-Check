@@ -131,13 +131,88 @@ async function lookupStudent(faculty, id) {
 
 /* ---------- form ---------- */
 const form = document.getElementById('check')
-const facultyEl = document.getElementById('faculty')
 const sidEl = document.getElementById('sid')
 const submitEl = document.getElementById('submit')
 let checking = false
 
+/* ---------- faculty picker: our own dropdown (select-only combobox, focus stays on the button) ---------- */
+const facultyBtn = document.getElementById('faculty')
+const facultyBox = document.getElementById('faculty-box')
+const facultyList = document.getElementById('faculty-list')
+const facultyValue = document.getElementById('faculty-value')
+let faculty = ''
+let active = -1
+const options = () => [...facultyList.children]
+const listOpen = () => !facultyList.hidden
+
 function initFaculties() {
-  FACULTIES.forEach(f => facultyEl.append(h('option', { value: f.value }, f.label)))
+  FACULTIES.forEach((f, i) => facultyList.append(h('li', {
+    id: `faculty-${i}`, role: 'option', 'aria-selected': 'false',
+    onpointerdown: e => e.preventDefault(), // keep focus on the button
+    onpointermove: () => setActive(i),
+    onclick: () => { chooseFaculty(i); closeList() },
+  }, h('span', null, f.label), h('span', { class: 'ic', html: icon('check') }))))
+
+  facultyBtn.addEventListener('click', e => {
+    if (e.detail === 0) return // a keyboard click: keydown below already handled it
+    listOpen() ? closeList() : openList()
+  })
+  facultyBtn.addEventListener('keydown', onFacultyKey)
+  facultyBtn.addEventListener('blur', () => closeList())
+  document.addEventListener('pointerdown', e => { if (listOpen() && !facultyBox.contains(e.target)) closeList() })
+}
+
+function openList() {
+  if (checking || listOpen()) return
+  facultyList.hidden = false
+  facultyBox.classList.add('open')
+  facultyBtn.setAttribute('aria-expanded', 'true')
+  setActive(Math.max(0, FACULTIES.findIndex(f => f.value === faculty)))
+  // on a short phone screen, scroll just enough to show the whole list
+  const r = facultyList.getBoundingClientRect()
+  if (r.bottom > innerHeight - 8) scrollBy({ top: r.bottom - innerHeight + 16, behavior: 'smooth' })
+}
+
+function closeList() {
+  if (!listOpen()) return
+  facultyList.hidden = true
+  facultyBox.classList.remove('open')
+  facultyBtn.setAttribute('aria-expanded', 'false')
+  facultyBtn.removeAttribute('aria-activedescendant')
+}
+
+function setActive(i) {
+  active = i
+  options().forEach((o, k) => o.classList.toggle('active', k === i))
+  facultyBtn.setAttribute('aria-activedescendant', `faculty-${i}`)
+  options()[i].scrollIntoView({ block: 'nearest' })
+}
+
+function chooseFaculty(i) {
+  faculty = FACULTIES[i].value
+  facultyValue.textContent = FACULTIES[i].label
+  facultyValue.classList.remove('placeholder')
+  options().forEach((o, k) => o.setAttribute('aria-selected', String(k === i)))
+  setError('f-faculty', 'faculty-help', '')
+}
+
+function onFacultyKey(e) {
+  const last = FACULTIES.length - 1
+  if (!listOpen()) {
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); openList() }
+    return
+  }
+  const go = {
+    ArrowDown: () => setActive(Math.min(last, active + 1)),
+    ArrowUp: () => setActive(Math.max(0, active - 1)),
+    Home: () => setActive(0),
+    End: () => setActive(last),
+    Enter: () => { chooseFaculty(active); closeList() },
+    ' ': () => { chooseFaculty(active); closeList() },
+    Escape: () => closeList(),
+  }[e.key]
+  if (go) { e.preventDefault(); e.stopPropagation(); go() }
+  else if (e.key === 'Tab') closeList()
 }
 
 function setError(fieldId, helpId, msg, normal = '') {
@@ -159,7 +234,8 @@ const clearErrors = () => {
 function setBusy(busy) {
   checking = busy
   form.classList.toggle('busy', busy)
-  facultyEl.disabled = busy
+  facultyBtn.disabled = busy
+  if (busy) closeList()
   sidEl.readOnly = busy
   submitEl.disabled = busy
   submitEl.replaceChildren(...(busy
@@ -169,14 +245,13 @@ function setBusy(busy) {
 
 async function check() {
   if (checking) return
-  const faculty = facultyEl.value
   const id = normalizeId(sidEl.value)
   let bad = false
   if (!faculty) { setError('f-faculty', 'faculty-help', 'เลือกคณะก่อน'); bad = true } else setError('f-faculty', 'faculty-help', '')
   if (!id) { setError('f-sid', 'sid-help', 'ใส่รหัสนักศึกษา 13 หลัก'); bad = true }
   else if (id.length !== 13) { setError('f-sid', 'sid-help', `รหัสต้องมี 13 หลัก (ตอนนี้ ${id.length} หลัก)`); bad = true }
   else setError('f-sid', 'sid-help', '', 'รหัส 13 หลัก ไม่ต้องใส่ขีด')
-  if (bad) { (!faculty ? facultyEl : sidEl).focus(); return }
+  if (bad) { (!faculty ? facultyBtn : sidEl).focus(); return }
 
   setBusy(true)
   try {
@@ -192,7 +267,6 @@ async function check() {
 }
 
 form.addEventListener('submit', e => { e.preventDefault(); check() })
-facultyEl.addEventListener('change', () => setError('f-faculty', 'faculty-help', ''))
 sidEl.addEventListener('input', () => {
   if (document.getElementById('f-sid').classList.contains('error')) setError('f-sid', 'sid-help', '', 'รหัส 13 หลัก ไม่ต้องใส่ขีด')
 })
