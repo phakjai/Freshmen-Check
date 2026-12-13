@@ -298,7 +298,7 @@ function showTicket(student, faculty) {
           h('b', null, 'ให้สตาฟสแกนตอนรับเสื้อ'), h('span', { class: 'dot' }, ' · '),
           h('span', null, 'เพิ่มความสว่างจอก่อนสแกน'),
           h('span', { class: 'when' }, `ตรวจสอบเมื่อ ${thaiDateTime(s.checkedAt)}`)))),
-    h('span', { class: 'notch a' }), h('span', { class: 'notch b' }), h('span', { class: 'perf' }))
+    h('span', { class: 'perf' }))
 
   const panel = h('div', { class: 'panel wash', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tk-title' },
     h('span', { class: 'handle' }),

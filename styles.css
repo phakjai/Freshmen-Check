@@ -152,8 +152,9 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
 .stub-size { margin-top: 2px; font: 600 72px/1 var(--head); letter-spacing: -.01em; }
 .stub-shirt { position: absolute; right: 20px; top: 16px; height: 132px; width: auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .3)); }
 .tmain { display: flex; flex-direction: column; gap: 10px; padding: 18px 16px 16px; border-radius: 0 0 20px 20px; background: #fff; }
-.notch { position: absolute; width: 28px; height: 28px; border-radius: 50%; background: var(--wash); top: 110px; }
-.notch.a { left: -14px; } .notch.b { right: -14px; }
+/* real half-circle cut-outs where stub meets main, so the shadow follows them */
+.stub { -webkit-mask: radial-gradient(circle at 0 100%, transparent 14px, #000 14.6px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, transparent 14px, #000 14.6px) right / 51% 100% no-repeat; mask: radial-gradient(circle at 0 100%, transparent 14px, #000 14.6px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, transparent 14px, #000 14.6px) right / 51% 100% no-repeat; }
+.tmain { -webkit-mask: radial-gradient(circle at 0 0, transparent 14px, #000 14.6px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, transparent 14px, #000 14.6px) right / 51% 100% no-repeat; mask: radial-gradient(circle at 0 0, transparent 14px, #000 14.6px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, transparent 14px, #000 14.6px) right / 51% 100% no-repeat; }
 .perf { position: absolute; left: 20px; right: 20px; top: 123px; border-top: 2px dashed #d9d2cd; }
 .t-top { display: flex; align-items: center; gap: 10px; }
 .ok { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 14px; font-weight: 600; line-height: 1.4; }
@@ -240,9 +241,9 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
   .stub-size { font-size: 104px; margin-left: -4px; }
   .stub-shirt { top: auto; right: 0; bottom: -14px; height: 190px; }
   .tmain { gap: 12px; padding: 24px 28px; border-radius: 0 22px 22px 0; }
-  .notch { top: -14px; left: 236px; }
-  .notch.b { top: auto; bottom: -14px; right: auto; left: 236px; }
-  .perf { top: 20px; bottom: 20px; left: 250px; right: auto; border-top: 0; border-left: 2px dashed #d9d2cd; }
+  .stub { -webkit-mask: radial-gradient(circle at 100% 0, transparent 14px, #000 14.6px) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent 14px, #000 14.6px) bottom / 100% 51% no-repeat; mask: radial-gradient(circle at 100% 0, transparent 14px, #000 14.6px) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent 14px, #000 14.6px) bottom / 100% 51% no-repeat; }
+  .tmain { -webkit-mask: radial-gradient(circle at 0 0, transparent 14px, #000 14.6px) top / 100% 51% no-repeat, radial-gradient(circle at 0 100%, transparent 14px, #000 14.6px) bottom / 100% 51% no-repeat; mask: radial-gradient(circle at 0 0, transparent 14px, #000 14.6px) top / 100% 51% no-repeat, radial-gradient(circle at 0 100%, transparent 14px, #000 14.6px) bottom / 100% 51% no-repeat; }
+  .perf { top: 20px; bottom: 20px; left: 249px; right: auto; border-top: 0; border-left: 2px dashed #d9d2cd; }
   .t-top img { width: 36px; height: 36px; }
   .t-name { font-size: 30px; }
   .facts { grid-template-columns: 226px 1fr; }
