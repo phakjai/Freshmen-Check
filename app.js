@@ -172,7 +172,7 @@ async function check() {
   const faculty = facultyEl.value
   const id = normalizeId(sidEl.value)
   let bad = false
-  if (!faculty) { setError('f-faculty', 'faculty-help', 'เลือกคณะของน้องก่อน'); bad = true } else setError('f-faculty', 'faculty-help', '')
+  if (!faculty) { setError('f-faculty', 'faculty-help', 'เลือกคณะก่อน'); bad = true } else setError('f-faculty', 'faculty-help', '')
   if (!id) { setError('f-sid', 'sid-help', 'ใส่รหัสนักศึกษา 13 หลัก'); bad = true }
   else if (id.length !== 13) { setError('f-sid', 'sid-help', `รหัสต้องมี 13 หลัก (ตอนนี้ ${id.length} หลัก)`); bad = true }
   else setError('f-sid', 'sid-help', '', 'รหัส 13 หลัก ไม่ต้องใส่ขีด')
@@ -304,7 +304,7 @@ function showTicket(student, faculty) {
     h('span', { class: 'handle' }),
     h('div', { class: 'panel-top' },
       h('div', { style: 'flex:1' },
-        h('h2', { id: 'tk-title' }, 'บัตรรับเสื้อของน้อง'),
+        h('h2', { id: 'tk-title' }, 'บัตรรับเสื้อ'),
         h('p', { class: 'sub' }, 'ตอนรับเสื้อ เปิดบัตรนี้ให้สตาฟสแกนบาร์โค้ด หรือยื่นบัตรนักศึกษาก็ได้')),
       closeBtn()),
     ticket,
