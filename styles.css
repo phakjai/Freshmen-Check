@@ -39,7 +39,7 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
 .hero-bg { position: absolute; inset: 0; z-index: -1; }
 .hero-bg svg { position: absolute; }
 .hero-bg .steps-narrow { top: 0; left: 0; width: 100%; height: auto; }
-.hero-bg .steps-wide, .hero-bg .pink-wide { display: none; }
+.hero-bg .steps-tab, .hero-bg .steps-wide, .hero-bg .pink-wide { display: none; }
 .hero-bg .pink-narrow { width: 120px; height: 120px; right: -40px; top: -50px; }
 .steps path { transform-box: view-box; animation: breathe 9s ease-in-out infinite; }
 .hero-shirt { position: absolute; z-index: 0; top: 36px; right: -14px; width: auto; height: 230px; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .28)); animation: shirt-in .9s var(--ease) .15s both; }
@@ -217,10 +217,48 @@ main { flex: 1; width: 100%; max-width: 1296px; margin: 0 auto; padding: 16px 20
   .how-steps h3 { font-size: 19px; }
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 700px) {
   .wide-only { display: inline; }
   .chips li.wide-only { display: inline-flex; }
   .narrow-only { display: none; }
+}
+
+/* tablet portrait, iPad mini to iPad Pro 13 (Figma "Freshmen-Check iPad แนวตั้ง", tF01 at 1032):
+   big headline + big shirt on top, a full-width form overlapping the banner's lower half */
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .top { padding: 16px 40px; padding-top: max(16px, env(safe-area-inset-top)); }
+  .top img { width: 44px; height: 44px; }
+  .top-title { font-size: 20px; }
+  .top-sub { font-size: 13px; }
+  main { padding: 24px 40px 48px; gap: 40px; }
+  /* the shirt grows with the screen, stays on the right and tucks its hem under the form */
+  .hero { --shirt-h: clamp(340px, 50.6vw, 522px); --shirt-r: clamp(4px, 9.7vw - 68px, 32px); gap: 40px; padding: 48px; }
+  .hero-bg .steps-narrow, .hero-bg .pink-narrow { display: none; }
+  .hero-bg .steps-tab { display: block; width: 1400px; height: 1400px;
+    right: calc(var(--shirt-r) + var(--shirt-h) * .383 - 740px); top: calc(var(--shirt-h) * -.34 - 103px); }
+  .hero-bg .pink-wide { display: block; width: 220px; height: 220px; right: -58px; top: -72px; }
+  .hero-shirt { top: calc(454px - var(--shirt-h) * .84); right: var(--shirt-r); height: var(--shirt-h); }
+  .hero-text { width: auto; max-width: 440px; min-height: 366px; padding: 0; gap: 14px; }
+  .eyebrow { font-size: 15px; }
+  .hero h1 { font-size: clamp(52px, 6.2vw, 64px); line-height: 1.1; letter-spacing: -.01em; }
+  .lead { font-size: 17px; line-height: 1.55; max-width: 300px; }
+  .chips { padding-top: 6px; }
+  .chips li { padding: 8px 14px; gap: 8px; font-size: 15px; }
+  .chips .ic { width: 18px; height: 18px; }
+  .card { max-width: none; padding: 32px; }
+  .card-title { font-size: 24px; }
+  .card .btn { height: 56px; }
+  .sec-title { font-size: 28px; }
+  .marks i { width: 12px; height: 12px; }
+  .foot { padding: 28px 40px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+}
+/* wide enough for faculty and student ID on one row (the longest faculty name still fits) */
+@media (min-width: 900px) and (max-width: 1099.98px) {
+  .card { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; align-items: start; }
+  .card > :not(.field) { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1100px) {
   .top { padding: 16px 48px; }
   .top img { width: 44px; height: 44px; }
   .top-title { font-size: 20px; }

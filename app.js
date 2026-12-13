@@ -64,6 +64,7 @@ function drawHero() {
   document.getElementById('hero-bg').innerHTML =
     stepsSvg(350, 520, 260, 360, JAZZ, 400, 76, 'steps-narrow', 'xMinYMin meet') +
     stepsSvg(200, 200, 100, 100, PINK, 100, 26, 'pink-narrow') +
+    stepsSvg(1400, 1400, 700, 700, JAZZ, 660, 121, 'steps-tab', 'xMidYMid meet') +
     stepsSvg(1200, 620, 672, 700, JAZZ, 640, 118, 'steps-wide', 'xMidYMax slice') +
     stepsSvg(260, 260, 130, 130, PINK, 130, 34, 'pink-wide')
 }
