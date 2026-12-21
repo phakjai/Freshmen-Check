@@ -5,6 +5,10 @@ const RETRY_DELAYS = [600, 1500] // เน็ตหลุดหรือ server 
 
 // วันและจุดรับเสื้อบนบัตร (แก้ที่นี่ที่เดียว ส่วนข้อความหน้าเว็บอยู่ใน index.html)
 const PICKUP = { days: 'อังคาร–พุธ', date: '22–23 ธ.ค. 2569', place: 'อาคารบริหารเก่า', room: '(ตึกกองงาน)' }
+// รอบที่ Apps Script บอกมา: 1 = กรอกรอบแรก รับเสื้อล็อตนี้ · 2 = กรอกรอบเก็บตก เสื้อยังไม่มา
+const LATER_ROUND_DATES = '17–30 ก.ย.'
+// "XL : 44" → "XL" (ตรงกับที่แอปสตาฟแสดง)
+const sizeCode = v => String(v || '').split(':')[0].replace(/\s+/g, '').toUpperCase()
 
 // value ต้องตรงกับชื่อคณะใน apps-script/Config.gs
 const FACULTIES = [
@@ -30,6 +34,7 @@ const ICONS = {
   pin: ['<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/>', 1.8],
   x: ['<path d="M6 6l12 12M18 6L6 18"/>', 2],
   search: ['<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8.8 8.8l4.4 4.4M13.2 8.8l-4.4 4.4"/>', 2],
+  clock: ['<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 1.9],
   wifi: ['<path d="M2.5 8.5a15 15 0 0 1 19 0M5.5 12a10.5 10.5 0 0 1 13 0M8.6 15.4a5.5 5.5 0 0 1 6.8 0M12 19v.01M3 3l18 18"/>', 2],
   dl: ['<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 2],
 }
@@ -257,8 +262,9 @@ async function check() {
   setBusy(true)
   try {
     const data = await lookupStudent(faculty, id)
-    if (data.found) showTicket(data.student, faculty)
-    else showNotFound(id, faculty)
+    if (!data.found) showNotFound(id, faculty)
+    else if (data.student.round === 2) showLater(data.student, faculty)
+    else showTicket(data.student, data.student.faculty || faculty) // faculty: ข้อมูลรอบแรกอยู่อีกคณะ
   } catch (err) {
     console.error(err)
     showNetError()
@@ -311,10 +317,10 @@ document.addEventListener('keydown', e => {
 
 const closeBtn = () => h('button', { type: 'button', class: 'x', 'aria-label': 'ปิด', onclick: () => closeOverlay() }, ic('x'))
 
-function dialog(kind, title, body, actions) {
+function dialog(kind, title, body, actions, tone = '') {
   return h('div', { class: 'panel dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dlg-title' },
     h('span', { class: 'handle' }),
-    h('div', { class: 'panel-top' }, h('span', { class: 'dialog-icon' }, ic(kind)), h('span', { style: 'flex:1' }), closeBtn()),
+    h('div', { class: 'panel-top' }, h('span', { class: `dialog-icon ${tone}` }, ic(kind)), h('span', { style: 'flex:1' }), closeBtn()),
     h('h2', { class: 'title', id: 'dlg-title' }, title),
     body,
     h('div', { class: 'actions stack' }, actions))
@@ -328,6 +334,24 @@ function showNotFound(id, faculty) {
   ], [edit]), { focus: edit })
 }
 
+// "คณะ · สาขา": สาขาขึ้นบรรทัดใหม่ทั้งชื่อถ้าบรรทัดเดิมไม่พอ ไม่ตัดกลางชื่อ
+const facultyBranch = (fac, branch) => (branch ? [fac + ' · ', h('span', { class: 'keep' }, branch)] : fac)
+
+// กรอกฟอร์มครั้งแรกในรอบเก็บตก: มีชื่อ แต่เสื้อล็อตนั้นยังไม่มา ไม่มีบาร์โค้ด
+function showLater(student, faculty) {
+  const name = [student.firstName, student.lastName].filter(Boolean).join(' ').trim()
+  const branch = String(student.branch || '').trim()
+  const ok = h('button', { type: 'button', class: 'btn primary', onclick: () => closeOverlay() }, 'เข้าใจแล้ว')
+  openOverlay(dialog('clock', 'รอบเก็บตก · เสื้อยังไม่มา', [
+    h('div', { class: 'facts later' },
+      h('div', { class: 'fact full' }, h('small', null, 'ชื่อ'), h('b', null, name || '—')),
+      h('div', { class: 'fact full' }, h('small', null, 'คณะ · สาขา'), h('b', null, facultyBranch(facultyLabel(faculty), branch))),
+      h('div', { class: 'fact' }, h('small', null, 'ไซส์ที่สั่ง'), h('b', null, sizeCode(student.size) || '—')),
+      h('div', { class: 'fact' }, h('small', null, 'วันรับเสื้อ'), h('b', null, 'จะแจ้งอีกครั้ง'))),
+    h('p', { class: 'text' }, 'ชื่อนี้อยู่ในรายชื่อรอบเก็บตก (กรอกฟอร์ม ', h('span', { class: 'nb' }, LATER_ROUND_DATES), ') เสื้อของรอบนี้ยังไม่มาถึง จึงยังรับวันที่ ', h('span', { class: 'nb' }, PICKUP.date), ' ไม่ได้ จะแจ้งวันรับอีกครั้ง'),
+  ], [ok], 'wait'), { focus: ok })
+}
+
 function showNetError() {
   const retry = h('button', { type: 'button', class: 'btn primary', onclick: () => { closeOverlay(true); check() } }, 'ลองอีกครั้ง')
   openOverlay(dialog('wifi', 'เชื่อมต่อไม่สำเร็จ',
@@ -336,6 +360,11 @@ function showNetError() {
 }
 
 /* ---------- the pickup ticket ---------- */
+const OK_TEXT = 'มีสิทธิ์รับเสื้อรอบแรก'
+// กรอกรอบแรกแล้วมากรอกอีกครั้งในรอบเก็บตกเพื่อเปลี่ยนไซส์: รอบนี้ยังได้ไซส์รอบแรก
+const SIZE_NOTE = ['ได้ไซส์ตามที่กรอกรอบแรก', v => `คำขอเปลี่ยนเป็น ${v} ในรอบเก็บตกไม่ทันเสื้อล็อตนี้`]
+const KEEP = ['เสื้อล็อตนี้'] // ตัดบรรทัดกลางคำนี้ไม่ได้ (ตัวตัดคำไทยไม่รู้จัก "ล็อต")
+const keepTogether = text => text.split(new RegExp(`(${KEEP.join('|')})`)).filter(Boolean).map(p => (KEEP.includes(p) ? h('span', { class: 'nb' }, p) : p))
 const fmtId = id => `${id.slice(0, 2)} ${id.slice(2, 6)} ${id.slice(6)}`
 const thaiDateTime = d => `${d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })} · ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`
 
@@ -343,12 +372,12 @@ function showTicket(student, faculty) {
   const s = {
     id: normalizeId(student.id),
     name: [student.firstName, student.lastName].filter(Boolean).join(' ').trim(),
-    size: String(student.size || '').trim(),
+    size: sizeCode(student.size),
+    laterSize: sizeCode(student.laterSize),
     branch: String(student.branch || '').trim(),
     faculty: facultyLabel(faculty),
     checkedAt: new Date(),
   }
-  const facultyText = s.branch ? `${s.faculty} · ${s.branch}` : s.faculty
   const done = h('button', { type: 'button', class: 'btn primary', onclick: () => closeOverlay() }, 'เสร็จแล้ว')
   const save = h('button', { type: 'button', class: 'btn secondary', onclick: () => saveTicket(s, save) }, ic('dl'), h('span', null, 'บันทึกรูป'))
 
@@ -360,13 +389,14 @@ function showTicket(student, faculty) {
       h('img', { class: 'stub-shirt', src: 'assets/shirt-69.webp', alt: '' })),
     h('div', { class: 'tmain' },
       h('div', { class: 't-top' },
-        h('span', { class: 'ok' }, ic('check'), 'มีสิทธิ์รับเสื้อ'),
+        h('span', { class: 'ok' }, ic('check'), OK_TEXT),
         h('img', { src: 'assets/so-logo.webp', alt: 'องค์การนักศึกษา' })),
       h('h3', { class: 't-name' }, s.name || '—'),
       h('div', { class: 'facts' },
-        h('div', { class: 'fact full' }, h('small', null, 'คณะ · สาขา'), h('b', null, facultyText)),
+        h('div', { class: 'fact full' }, h('small', null, 'คณะ · สาขา'), h('b', null, facultyBranch(s.faculty, s.branch))),
         h('div', { class: 'fact' }, h('small', null, 'วันที่รับ'), h('b', null, PICKUP.days + ' ', h('span', { class: 'nb' }, PICKUP.date))),
         h('div', { class: 'fact' }, h('small', null, 'จุดรับ'), h('b', null, PICKUP.place + ' ', h('span', { class: 'nb' }, PICKUP.room)))),
+      s.laterSize ? h('p', { class: 'size-note' }, ic('info'), h('span', null, h('b', null, SIZE_NOTE[0]), ' ', keepTogether(SIZE_NOTE[1](s.laterSize)))) : null,
       h('div', { class: 'scan' },
         h('div', { class: 'bc', html: code128Svg(s.id, 60, `บาร์โค้ดรหัส ${s.id}`) }, h('span', { class: 'bc-id' }, fmtId(s.id))),
         h('p', { class: 'scan-note' },
@@ -405,9 +435,10 @@ const loadImage = src => new Promise((ok, fail) => { const i = new Image(); i.on
 
 // wrap Thai text by words (Intl.Segmenter), falling back to characters
 function wrap(ctx, text, width) {
-  const parts = typeof Intl !== 'undefined' && Intl.Segmenter
-    ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(text)].map(x => x.segment)
-    : [...text]
+  const words = t => typeof Intl !== 'undefined' && Intl.Segmenter
+    ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(t)].map(x => x.segment)
+    : [...t]
+  const parts = text.split(new RegExp(`(${KEEP.join('|')})`)).filter(Boolean).flatMap(p => (KEEP.includes(p) ? [p] : words(p)))
   const lines = []
   let line = ''
   for (const p of parts) {
@@ -433,7 +464,8 @@ async function drawTicket(s) {
   await Promise.all([
     document.fonts.load('600 72px Kanit', s.size + 'ไซส์'),
     document.fonts.load('600 22px Kanit', s.name || 'ก'),
-    document.fonts.load('600 14px "IBM Plex Sans Thai"', 'มีสิทธิ์รับเสื้อ' + s.faculty + s.branch),
+    document.fonts.load('600 14px "IBM Plex Sans Thai"', OK_TEXT + s.faculty + s.branch + SIZE_NOTE[0]),
+    document.fonts.load('400 13px "IBM Plex Sans Thai"', SIZE_NOTE[1](s.laterSize || 'XL')),
     document.fonts.load('400 12px "IBM Plex Sans Thai"', 'วันที่รับจุดรับ'),
     document.fonts.load('500 15px "IBM Plex Mono"', '0123456789'),
   ]).catch(() => {})
@@ -452,7 +484,10 @@ async function drawTicket(s) {
   const placeLines = [PICKUP.place, PICKUP.room]
   const twoH = 8 + 17 + Math.max(dateLines.length, placeLines.length) * 20 + 8
   const facH = 8 + 17 + facLines.length * 20 + 8
-  const bodyH = 18 + 32 + 10 + nameLines.length * 29 + 10 + facH + 10 + twoH + 10 + 104 + 10 + 18 + 16
+  measure.font = font(400, 13, BODY)
+  const noteLines = s.laterSize ? wrap(measure, SIZE_NOTE[1](s.laterSize), IW - 24) : []
+  const noteH = noteLines.length ? 8 + 20 + noteLines.length * 19 + 8 + 10 : 0
+  const bodyH = 18 + 32 + 10 + nameLines.length * 29 + 10 + facH + 10 + twoH + 10 + noteH + 104 + 10 + 18 + 16
   const H = 56 + SH + bodyH + 46
 
   const c = document.createElement('canvas')
@@ -492,11 +527,11 @@ async function drawTicket(s) {
   const x0 = X + PAD
   y += 18
   ctx.font = font(600, 14, BODY)
-  const chipW = 12 + 16 + 6 + ctx.measureText('มีสิทธิ์รับเสื้อ').width + 12
+  const chipW = 12 + 16 + 6 + ctx.measureText(OK_TEXT).width + 12
   roundRect(ctx, x0, y, chipW, 32, 16); ctx.fillStyle = '#e3f4ea'; ctx.fill()
   ctx.strokeStyle = '#0f7a43'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
   ctx.beginPath(); ctx.moveTo(x0 + 13.5, y + 16.5); ctx.lineTo(x0 + 16.5, y + 19.5); ctx.lineTo(x0 + 22.5, y + 12.5); ctx.stroke()
-  ctx.fillStyle = '#0f7a43'; ctx.fillText('มีสิทธิ์รับเสื้อ', x0 + 34, y + 6)
+  ctx.fillStyle = '#0f7a43'; ctx.fillText(OK_TEXT, x0 + 34, y + 6)
   ctx.save(); ctx.beginPath(); ctx.arc(X + TW - PAD - 15, y + 16, 15, 0, Math.PI * 2); ctx.clip()
   ctx.drawImage(logo, X + TW - PAD - 30, y + 1, 30, 30); ctx.restore()
   y += 42
@@ -514,6 +549,12 @@ async function drawTicket(s) {
   factBox(x0, y, IW, facH, 'คณะ · สาขา', facLines); y += facH + 10
   factBox(x0, y, halfW, twoH, 'วันที่รับ', dateLines)
   factBox(x0 + halfW + 8, y, halfW, twoH, 'จุดรับ', placeLines); y += twoH + 10
+  if (noteLines.length) {
+    roundRect(ctx, x0, y, IW, noteH - 10, 12); ctx.fillStyle = '#fff3e0'; ctx.fill()
+    ctx.fillStyle = '#8a4b00'; ctx.font = font(600, 14, BODY); ctx.fillText(SIZE_NOTE[0], x0 + 12, y + 8)
+    ctx.font = font(400, 13, BODY); noteLines.forEach((l, i) => ctx.fillText(l, x0 + 12, y + 28 + i * 19))
+    y += noteH
+  }
 
   // barcode: whole pixels per module so every bar stays sharp
   roundRect(ctx, x0, y, IW, 104, 12); ctx.fillStyle = '#fff'; ctx.fill()
